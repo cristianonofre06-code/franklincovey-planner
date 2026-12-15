@@ -22,6 +22,7 @@ jobs:
       - run: npm install --no-save sharp
       - run: mkdir -p www && cp index.html www/index.html
       - run: npx cap add android
+      - run: sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><application#' android/app/src/main/AndroidManifest.xml
       - name: Icono
         run: |
           node -e "
@@ -35,7 +36,7 @@ jobs:
             fs.rmSync(res+'/mipmap-anydpi-v26',{recursive:true,force:true});
           })()"
       - run: npx cap sync android
-      - run: sed -i 's/versionCode 1/versionCode 5/; s/versionName "1.0"/versionName "0.5"/' android/app/build.gradle
+      - run: sed -i 's/versionCode 1/versionCode 6/; s/versionName "1.0"/versionName "0.6"/' android/app/build.gradle
       - run: ./gradlew assembleDebug
         working-directory: android
       - uses: actions/upload-artifact@v4
