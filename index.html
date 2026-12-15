@@ -73,7 +73,7 @@ h2{font:italic 22px Georgia,serif;margin:14px 0 0}
 <nav id="bar"><button data-v="g" onclick="setV('g')">Guía</button><button data-v="day" onclick="setV('day')">Día</button><button data-v="m" onclick="setV('m')">Maestra</button><button data-v="c" onclick="setV('c')">Brújula</button><button data-v="b" onclick="setV('b')">Respaldo</button></nav>
 <div id="sheet" hidden onclick="if(event.target===this)closeM()"></div>
 <script>
-const $=s=>document.querySelector(s),K='fc-planner-v1';
+const $=s=>document.querySelector(s),K='fc-planner-v1',VERSION='0.5',CK='fc-cloud';
 let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 function norm(){S=S||{};S.days=S.days||{};S.master=S.master||[];S.values=S.values||[];S.roles=S.roles||[];S.mission=S.mission||''}
 norm();
@@ -163,7 +163,29 @@ function guiaH(){return `<div class="gd"><h2>Cómo usar este planner</h2>
 <p><b>Guía:</b> esta explicación.<br><b>Día:</b> Tareas, Agenda por horas y Notas. Toca la fecha para abrir el calendario.<br><b>Maestra:</b> pendientes sin fecha; con "A hoy" pasan a tu día.<br><b>Brújula:</b> tu misión, valores y roles.<br><b>Respaldo:</b> copia y restaura tus datos.</p>
 <h2>Rutina sugerida</h2>
 <p>Cada mañana, 5 minutos: lee tu misión, escribe las tareas del día, asigna A, B o C y un rol, y programa las que tienen hora. Al cierre, pasa a mañana lo que quedó pendiente.</p></div>`}
-function backupH(){return `<h2>Respaldo</h2><p class="sub">Copia este texto y guárdalo, por ejemplo enviándotelo por correo. Para restaurar, pégalo aquí y toca Restaurar.</p><textarea id="bk" class="notes" style="min-height:40vh">${esc(JSON.stringify(S))}</textarea><div class="two"><button class="wide" onclick="cpB()">Copiar respaldo</button><button class="wide" onclick="rsB()">Restaurar</button></div><p class="by">by: Cristian Onofre</p>`}
+function backupH(){return `<h2>Respaldo</h2><p class="sub">Copia este texto y guárdalo, por ejemplo enviándotelo por correo. Para restaurar, pégalo aquí y toca Restaurar.</p><textarea id="bk" class="notes" style="min-height:40vh">${esc(JSON.stringify(S))}</textarea><div class="two"><button class="wide" onclick="cpB()">Copiar respaldo</button><button class="wide" onclick="rsB()">Restaurar</button></div><h2>Nube (Firebase)</h2><p class="sub">Guarda una copia en tu cuenta de Firebase y recupérala cuando la necesites. Estos datos se quedan solo en este teléfono.</p><input class="ai" placeholder="Clave de API web" value="${esc(C.k||'')}" oninput="cin('k',this.value)"><input class="ai" placeholder="ID del proyecto" value="${esc(C.p||'')}" oninput="cin('p',this.value)"><input class="ai" type="email" placeholder="Correo" value="${esc(C.e||'')}" oninput="cin('e',this.value)"><input class="ai" type="password" placeholder="Contraseña" value="${esc(C.w||'')}" oninput="cin('w',this.value)"><div class="two"><button class="wide" onclick="cloud('up')">Subir a la nube</button><button class="wide" onclick="cloud('down')">Descargar</button></div><p id="cs" class="sub"></p><p class="by"><b>Planner</b><br>Versión ${VERSION}<br>by: Cristian Onofre</p>`}
+let C={};try{C=JSON.parse(localStorage.getItem(CK))||{}}catch(e){}
+function cin(k,v){C[k]=v.trim();try{localStorage.setItem(CK,JSON.stringify(C))}catch(e){}}
+function em(m){m=String(m);return /INVALID|EMAIL|PASSWORD/.test(m)?'Correo o contraseña incorrectos':/API key/i.test(m)?'La clave de API no es válida':/PERMISSION/.test(m)?'Sin permiso: revisa el UID en las reglas de Firestore':/NOT_FOUND|not found/i.test(m)?'Aún no hay respaldo en la nube. Primero toca Subir a la nube':/fetch/i.test(m)?'No hay conexión a internet':m}
+async function cloud(op){
+ const st=$('#cs');
+ if(!C.k||!C.p||!C.e||!C.w){st.textContent='Completa los cuatro campos.';return}
+ try{
+  st.textContent='Conectando…';
+  let r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+encodeURIComponent(C.k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:C.e,password:C.w,returnSecureToken:true})});
+  let j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'Error de inicio de sesión');
+  const u='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(C.p)+'/databases/(default)/documents/planner/backup',h={Authorization:'Bearer '+j.idToken,'Content-Type':'application/json'};
+  if(op==='up'){
+   r=await fetch(u+'?updateMask.fieldPaths=data&updateMask.fieldPaths=at',{method:'PATCH',headers:h,body:JSON.stringify({fields:{data:{stringValue:JSON.stringify(S)},at:{stringValue:new Date().toISOString()}}})});
+   j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'Error al subir');
+   st.textContent='Subido el '+new Date().toLocaleString('es-MX');
+  }else{
+   r=await fetch(u,{headers:h});j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'NOT_FOUND');
+   const o=JSON.parse(j.fields.data.stringValue);
+   if(!confirm('Esto reemplaza los datos de este teléfono con la copia del '+new Date(j.fields.at.stringValue).toLocaleString('es-MX')+'. ¿Continuar?')){st.textContent='';return}
+   S=o;norm();save();alert('Datos descargados');goToday()}
+ }catch(e){st.textContent=em(e.message)}
+}
 function cpB(){const v=$('#bk').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>alert('Respaldo copiado'),()=>{$('#bk').select();alert('Selecciona y copia el texto manualmente')})}
 function rsB(){try{const o=JSON.parse($('#bk').value);if(!o.days)throw 0;if(!confirm('Esto reemplaza tus datos actuales. ¿Continuar?'))return;S=o;norm();save();alert('Respaldo restaurado');goToday()}catch(e){alert('El texto no es un respaldo válido')}}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const i=e.target.id;if(i==='nt')addT();if(i==='mt')addM();if(i==='ai')askOk();if(i&&i.startsWith('in_'))addL(i.slice(3))}});
