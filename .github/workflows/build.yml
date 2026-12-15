@@ -14,13 +14,28 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
       - run: npm install
+      - run: npm install --no-save sharp
       - run: mkdir -p www && cp index.html www/index.html
       - run: npx cap add android
-      - run: mkdir -p assets && cp icon.png assets/icon-only.png
-      - run: npx capacitor-assets generate --android --iconBackgroundColor '#115559' --iconBackgroundColorDark '#115559'
+      - name: Icono
+        run: |
+          node -e "
+          const sharp=require('sharp'),fs=require('fs');
+          const res='android/app/src/main/res';
+          const sizes={mdpi:48,hdpi:72,xhdpi:96,xxhdpi:144,xxxhdpi:192};
+          (async()=>{
+            for(const [d,s] of Object.entries(sizes))
+              for(const n of ['ic_launcher','ic_launcher_round'])
+                await sharp('icon.png').extract({left:150,top:150,width:724,height:724}).resize(s,s).png().toFile(res+'/mipmap-'+d+'/'+n+'.png');
+            fs.rmSync(res+'/mipmap-anydpi-v26',{recursive:true,force:true});
+          })()"
       - run: npx cap sync android
-      - run: sed -i 's/versionCode 1/versionCode 3/; s/versionName "1.0"/versionName "0.3"/' android/app/build.gradle
+      - run: sed -i 's/versionCode 1/versionCode 4/; s/versionName "1.0"/versionName "0.4"/' android/app/build.gradle
       - run: ./gradlew assembleDebug
         working-directory: android
       - uses: actions/upload-artifact@v4
