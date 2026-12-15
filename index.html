@@ -26,7 +26,7 @@ h2{font:italic 22px Georgia,serif;margin:14px 0 0}
 .add{display:flex;gap:6px;margin:6px 0 10px}
 .add input{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .add select{padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-weight:700}
-.add button{background:var(--hd);color:var(--on);border-radius:8px;width:46px;font-size:22px;padding:0}
+.add button{background:var(--hd);color:#fff;border-radius:8px;width:46px;font-size:22px;padding:0}
 .add2{display:flex;gap:6px;margin:-4px 0 10px}
 .add2>*{flex:1;min-width:0}
 .add2 select,.add2 input{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
@@ -50,9 +50,10 @@ h2{font:italic 22px Georgia,serif;margin:14px 0 0}
 .hc{flex:1;min-width:0}
 .ev{font-size:14px;color:var(--teal);font-weight:600;padding-top:8px}
 .hc input{width:100%;border:0;background:none;padding:12px 4px;outline:0}
+.by{text-align:center;color:var(--mut);font-size:13px;margin:28px 0 8px}.gd{font-size:15px;line-height:1.6}.gd p{margin:6px 0}.gd b{color:var(--teal)}
 .notes{width:100%;min-height:62vh;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);resize:vertical;line-height:1.7}
 #bar{display:flex;border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
-#bar button{flex:1;padding:14px 2px;font-size:14px;color:var(--mut)}
+#bar button{flex:1;padding:14px 2px;font-size:13px;color:var(--mut)}
 #bar .on{color:var(--teal);font-weight:700;box-shadow:inset 0 3px 0 var(--gold)}
 #sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end}
 .card{width:100%;background:var(--card);border-radius:16px 16px 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
@@ -69,7 +70,7 @@ h2{font:italic 22px Georgia,serif;margin:14px 0 0}
 <div id="top"><button onclick="go(-1)" aria-label="Día anterior">‹</button><div><div id="dw"><span id="date"></span><input type="date" id="dp" onchange="pick(this.value)"></div><button class="today" onclick="goToday()">Hoy</button></div><button onclick="go(1)" aria-label="Día siguiente">›</button></div>
 <div id="tabs"><button data-t="t" onclick="setT('t')">Tareas</button><button data-t="a" onclick="setT('a')">Agenda</button><button data-t="n" onclick="setT('n')">Notas</button></div>
 <main id="main"></main>
-<nav id="bar"><button data-v="day" onclick="setV('day')">Día</button><button data-v="m" onclick="setV('m')">Maestra</button><button data-v="c" onclick="setV('c')">Brújula</button><button data-v="b" onclick="setV('b')">Respaldo</button></nav>
+<nav id="bar"><button data-v="g" onclick="setV('g')">Guía</button><button data-v="day" onclick="setV('day')">Día</button><button data-v="m" onclick="setV('m')">Maestra</button><button data-v="c" onclick="setV('c')">Brújula</button><button data-v="b" onclick="setV('b')">Respaldo</button></nav>
 <div id="sheet" hidden onclick="if(event.target===this)closeM()"></div>
 <script>
 const $=s=>document.querySelector(s),K='fc-planner-v1';
@@ -91,7 +92,7 @@ function render(){
  document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
  document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
  $('#top').hidden=$('#tabs').hidden=view!=='day';
- $('#main').innerHTML=view==='day'?(tab==='t'?tasksH():tab==='a'?agendaH():notesH()):view==='m'?masterH():view==='c'?brujH():backupH();
+ $('#main').innerHTML=view==='day'?(tab==='t'?tasksH():tab==='a'?agendaH():notesH()):view==='g'?guiaH():view==='m'?masterH():view==='c'?brujH():backupH();
 }
 function go(n){cur.setDate(cur.getDate()+n);render()}
 function goToday(){cur=new Date();render()}
@@ -149,7 +150,20 @@ function brujH(){return `<h2>Mi misión</h2><p class="sub">Tu brújula: lo que q
 function addL(k){const v=$('#in_'+k).value.trim();if(!v)return;S[k].push({id:uid(),t:v,c:''});save();render()}
 function delL(k,id){if(!confirm('¿Borrar?'))return;S[k]=S[k].filter(x=>x.id!==id);save();render()}
 function editL(k,id){const x=S[k].find(y=>y.id===id);ask('Nombre',x.t,v=>{if(v.trim())x.t=v.trim();ask('Declaración que lo aclara (opcional)',x.c||'',c=>{x.c=c.trim();save();render()})})}
-function backupH(){return `<h2>Respaldo</h2><p class="sub">Copia este texto y guárdalo, por ejemplo enviándotelo por correo. Para restaurar, pégalo aquí y toca Restaurar.</p><textarea id="bk" class="notes" style="min-height:40vh">${esc(JSON.stringify(S))}</textarea><div class="two"><button class="wide" onclick="cpB()">Copiar respaldo</button><button class="wide" onclick="rsB()">Restaurar</button></div>`}
+function guiaH(){return `<div class="gd"><h2>Cómo usar este planner</h2>
+<p>Está basado en el método FranklinCovey: en vez de llenar el día de pendientes, decides qué es lo más importante y lo haces primero.</p>
+<h2>La pirámide</h2>
+<p><b>1. Valores y misión.</b> Qué te importa y quién quieres ser (pestaña Brújula).<br><b>2. Roles y metas.</b> Las áreas de tu vida y lo que quieres lograr en cada una.<br><b>3. Plan semanal.</b> Eliges qué tareas importantes de cada rol vas a hacer.<br><b>4. Plan diario.</b> Con eso armas tu día en la pestaña Día.</p>
+<h2>Prioridades A, B y C</h2>
+<p><b>A, vital.</b> Si no se hace, hay consecuencias serias. Se hacen primero.<br><b>B, importante.</b> Tiene consecuencias leves si se pospone.<br><b>C, opcional.</b> Está bien si no alcanzas.</p>
+<p>La app numera cada una (A1, A2, B1…). Arrastra ⠿ para cambiar el orden: A1 es lo primero que haces.</p>
+<h2>Símbolos</h2>
+<p>Toca el círculo de una tarea para marcarla • en proceso y luego ✓ completada. En ⋯ eliges ➞ pasar a mañana, G delegada (con el nombre de la persona) o ✕ eliminada.</p>
+<h2>Las pestañas</h2>
+<p><b>Guía:</b> esta explicación.<br><b>Día:</b> Tareas, Agenda por horas y Notas. Toca la fecha para abrir el calendario.<br><b>Maestra:</b> pendientes sin fecha; con "A hoy" pasan a tu día.<br><b>Brújula:</b> tu misión, valores y roles.<br><b>Respaldo:</b> copia y restaura tus datos.</p>
+<h2>Rutina sugerida</h2>
+<p>Cada mañana, 5 minutos: lee tu misión, escribe las tareas del día, asigna A, B o C y un rol, y programa las que tienen hora. Al cierre, pasa a mañana lo que quedó pendiente.</p></div>`}
+function backupH(){return `<h2>Respaldo</h2><p class="sub">Copia este texto y guárdalo, por ejemplo enviándotelo por correo. Para restaurar, pégalo aquí y toca Restaurar.</p><textarea id="bk" class="notes" style="min-height:40vh">${esc(JSON.stringify(S))}</textarea><div class="two"><button class="wide" onclick="cpB()">Copiar respaldo</button><button class="wide" onclick="rsB()">Restaurar</button></div><p class="by">by: Cristian Onofre</p>`}
 function cpB(){const v=$('#bk').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>alert('Respaldo copiado'),()=>{$('#bk').select();alert('Selecciona y copia el texto manualmente')})}
 function rsB(){try{const o=JSON.parse($('#bk').value);if(!o.days)throw 0;if(!confirm('Esto reemplaza tus datos actuales. ¿Continuar?'))return;S=o;norm();save();alert('Respaldo restaurado');goToday()}catch(e){alert('El texto no es un respaldo válido')}}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const i=e.target.id;if(i==='nt')addT();if(i==='mt')addM();if(i==='ai')askOk();if(i&&i.startsWith('in_'))addL(i.slice(3))}});
