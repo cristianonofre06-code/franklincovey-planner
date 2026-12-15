@@ -31,11 +31,11 @@ jobs:
           (async()=>{
             for(const [d,s] of Object.entries(sizes))
               for(const n of ['ic_launcher','ic_launcher_round'])
-                await sharp('icon.png').extract({left:150,top:150,width:724,height:724}).resize(s,s).png().toFile(res+'/mipmap-'+d+'/'+n+'.png');
+                await sharp('icon.png').resize(s,s).png().toFile(res+'/mipmap-'+d+'/'+n+'.png');
             fs.rmSync(res+'/mipmap-anydpi-v26',{recursive:true,force:true});
           })()"
       - run: npx cap sync android
-      - run: sed -i 's/versionCode 1/versionCode 4/; s/versionName "1.0"/versionName "0.4"/' android/app/build.gradle
+      - run: sed -i 's/versionCode 1/versionCode 5/; s/versionName "1.0"/versionName "0.5"/' android/app/build.gradle
       - run: ./gradlew assembleDebug
         working-directory: android
       - uses: actions/upload-artifact@v4
