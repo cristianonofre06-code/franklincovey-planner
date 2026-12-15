@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Planner</title>
+<style>
+:root{--bg:#f2f6f5;--card:#fff;--ink:#12302f;--mut:#5d7775;--line:#c3d6d3;--teal:#0e6b6b;--on:#fff;--a:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1b1b;--card:#162626;--ink:#e3efed;--mut:#8fa9a6;--line:#2c4543;--teal:#4fb3ae;--on:#08201f;--a:#ff8a80}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:8px;cursor:pointer}
+#top{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-bottom:3px solid var(--teal);background:var(--card)}
+#top>button{font-size:28px;color:var(--teal);width:48px}
+#top>div{text-align:center}
+#date{font:italic 20px/1.2 Georgia,serif;text-transform:capitalize}
+.today{font-size:13px;color:var(--teal);padding:2px 10px}
+#tabs{display:flex;background:var(--card);border-bottom:1px solid var(--line)}
+#tabs button{flex:1;padding:10px;color:var(--mut);border-bottom:3px solid transparent}
+#tabs .on{color:var(--teal);border-color:var(--teal);font-weight:600}
+main{flex:1;overflow:auto;padding:8px 12px 24px}
+h2{font:italic 22px Georgia,serif;margin:12px 0 0}
+.sub{color:var(--mut);font-size:14px;margin:4px 0 8px}
+.add{display:flex;gap:6px;margin:6px 0 10px}
+.add input{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.add select{padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-weight:700}
+.add button{background:var(--teal);color:var(--on);border-radius:8px;width:46px;font-size:22px;padding:0}
+.row{display:flex;align-items:center;gap:6px;min-height:50px;border-bottom:1px solid var(--line)}
+.row.done .tx{color:var(--mut);text-decoration:line-through}
+.sym{width:38px;height:38px;border:1.5px solid var(--teal);border-radius:50%;color:var(--teal);font-size:18px;padding:0}
+.pr{font-weight:700;color:var(--teal);width:28px}
+.tx{flex:1;padding:8px 0;word-break:break-word}.tx i{color:var(--mut);font-size:13px}
+.mo{color:var(--mut);font-size:18px}
+.wide{display:block;width:100%;margin-top:14px;border:1.5px solid var(--teal);color:var(--teal);border-radius:8px;padding:11px;font-weight:600}
+.two{display:flex;gap:8px}
+.empty{color:var(--mut);text-align:center;margin:28px 12px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mut);font-size:13px;margin-top:18px}
+.hr{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.hr span{width:56px;color:var(--teal);font-size:14px}
+.hr input{flex:1;border:0;background:none;padding:12px 4px;outline:0}
+.notes{width:100%;min-height:62vh;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);resize:vertical;line-height:1.7}
+#bar{display:flex;border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+#bar button{flex:1;padding:14px;color:var(--mut)}
+#bar .on{color:var(--teal);font-weight:700}
+#sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end}
+.card{width:100%;background:var(--card);border-radius:16px 16px 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+.card>b{display:block;margin-bottom:6px}
+.card>button{display:flex;gap:14px;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid var(--line)}
+.card>button span{width:22px;text-align:center;color:var(--teal)}
+.card .del{color:var(--a)}
+.pp{display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.pp button{width:44px;border:1.5px solid var(--line);border-radius:8px}
+.pp .on{background:var(--teal);color:var(--on);border-color:var(--teal)}
+</style></head><body>
+<div id="top"><button onclick="go(-1)" aria-label="Día anterior">‹</button><div><div id="date"></div><button class="today" onclick="goToday()">Hoy</button></div><button onclick="go(1)" aria-label="Día siguiente">›</button></div>
+<div id="tabs"><button data-t="t" onclick="setT('t')">Tareas</button><button data-t="a" onclick="setT('a')">Agenda</button><button data-t="n" onclick="setT('n')">Notas</button></div>
+<main id="main"></main>
+<nav id="bar"><button data-v="day" onclick="setV('day')">Día</button><button data-v="m" onclick="setV('m')">Lista maestra</button><button data-v="b" onclick="setV('b')">Respaldo</button></nav>
+<div id="sheet" hidden onclick="if(event.target===this)closeM()"></div>
+<script>
+const $=s=>document.querySelector(s),K='fc-planner-v1';
+let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+S=S||{days:{},master:[]};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let cur=new Date(),view='day',tab='t';
+const dk=()=>key(cur),D=k=>S.days[k]||(S.days[k]={tasks:[],agenda:{},notes:''});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const PS='<option>A<option selected>B<option>C';
+function render(){
+ $('#date').textContent=cur.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+ document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+ $('#top').hidden=$('#tabs').hidden=view!=='day';
+ $('#main').innerHTML=view==='day'?(tab==='t'?tasksH():tab==='a'?agendaH():notesH()):view==='m'?masterH():backupH();
+}
+function go(n){cur.setDate(cur.getDate()+n);render()}
+function goToday(){cur=new Date();render()}
+function setV(v){view=v;render()}
+function setT(t){tab=t;render()}
+function ordered(d){const o=[];['A','B','C'].forEach(p=>{let n=0;d.tasks.filter(t=>t.p===p).forEach(t=>o.push({...t,n:p+(++n)}))});return o}
+function tasksH(){
+ const L=ordered(D(dk()));
+ return `<div class="add"><select id="np">${PS}</select><input id="nt" placeholder="Nueva tarea" enterkeyhint="done"><button onclick="addT()">+</button></div>`+
+ (L.length?L.map(t=>`<div class="row ${['✓','✕','➞','G'].includes(t.s)?'done':''}"><button class="sym" onclick="cyc('${t.id}')">${t.s||''}</button><span class="pr">${t.n}</span><span class="tx" onclick="editT('${t.id}')">${esc(t.t)}${t.g?' <i>a '+esc(t.g)+'</i>':''}</span><button class="mo" onclick="menu('${t.id}')">⋯</button></div>`).join(''):'<p class="empty">Sin tareas para este día. Escribe la primera y asígnale A, B o C según su importancia.</p>')+
+ (L.some(t=>!t.s||t.s==='•')?'<button class="wide" onclick="fwdAll()">Pasar pendientes a mañana</button>':'')+
+ '<div class="leg"><span>✓ Completada</span><span>➞ Pasada</span><span>✕ Eliminada</span><span>G Delegada</span><span>• En proceso</span></div>';
+}
+const T=id=>D(dk()).tasks.find(t=>t.id===id);
+function addT(){const v=$('#nt').value.trim();if(!v)return;D(dk()).tasks.push({id:uid(),t:v,p:$('#np').value,s:''});save();render();$('#nt').focus()}
+function cyc(id){const t=T(id),c=['','•','✓'];t.s=c[(c.indexOf(t.s)+1)%3]||'';save();render()}
+function editT(id){const t=T(id),v=prompt('Editar tarea',t.t);if(v&&v.trim()){t.t=v.trim();save();render()}}
+function menu(id){const t=T(id);
+ $('#sheet').innerHTML=`<div class="card"><b>${esc(t.t)}</b>`+[['✓','Completada','✓'],['•','En proceso','•'],['➞','Pasar a mañana','F'],['G','Delegada','G'],['✕','Eliminada','✕'],['○','Pendiente','']].map(([s,l,c])=>`<button onclick="setS('${id}','${c}')"><span>${s}</span>${l}</button>`).join('')+
+ `<div class="pp">Prioridad ${['A','B','C'].map(p=>`<button class="${t.p===p?'on':''}" onclick="setP('${id}','${p}')">${p}</button>`).join('')}</div><button class="del" onclick="delT('${id}')"><span>🗑</span>Borrar tarea</button><button onclick="closeM()"><span></span>Cerrar</button></div>`;
+ $('#sheet').hidden=false}
+function closeM(){$('#sheet').hidden=true}
+function fwd(t){const n=new Date(cur);n.setDate(n.getDate()+1);D(key(n)).tasks.push({id:uid(),t:t.t,p:t.p,s:''});t.s='➞'}
+function setS(id,c){const t=T(id);
+ if(c==='F')fwd(t);
+ else if(c==='G'){const w=prompt('¿A quién se la delegas?',t.g||'');if(w===null)return;t.s='G';t.g=w.trim()}
+ else t.s=c;
+ save();closeM();render()}
+function setP(id,p){T(id).p=p;save();closeM();render()}
+function delT(id){const d=D(dk());d.tasks=d.tasks.filter(t=>t.id!==id);save();closeM();render()}
+function fwdAll(){D(dk()).tasks.filter(t=>!t.s||t.s==='•').forEach(fwd);save();render()}
+function agendaH(){const a=D(dk()).agenda;let h='';for(let i=6;i<=21;i++)h+=`<label class="hr"><span>${i>12?i-12:i} ${i<12?'am':'pm'}</span><input value="${esc(a[i]||'')}" oninput="D(dk()).agenda[${i}]=this.value;save()"></label>`;return h}
+function notesH(){return `<textarea class="notes" placeholder="Compromisos, ideas, conversaciones, agendas…" oninput="D(dk()).notes=this.value;save()">${esc(D(dk()).notes)}</textarea>`}
+function masterH(){return `<h2>Lista maestra</h2><p class="sub">Pendientes del mes que aún no tienen día asignado.</p><div class="add"><select id="mp">${PS}</select><input id="mt" placeholder="Nuevo pendiente" enterkeyhint="done"><button onclick="addM()">+</button></div>`+
+ (S.master.length?S.master.map(t=>`<div class="row"><span class="pr">${t.p}</span><span class="tx">${esc(t.t)}</span><button class="mo" onclick="toDay('${t.id}')">A hoy</button><button class="mo" onclick="delM('${t.id}')">×</button></div>`).join(''):'<p class="empty">La lista está vacía.</p>')}
+function addM(){const v=$('#mt').value.trim();if(!v)return;S.master.push({id:uid(),t:v,p:$('#mp').value});save();render()}
+function delM(id){S.master=S.master.filter(t=>t.id!==id);save();render()}
+function toDay(id){const t=S.master.find(x=>x.id===id);D(key(new Date())).tasks.push({id:uid(),t:t.t,p:t.p,s:''});delM(id)}
+function backupH(){return `<h2>Respaldo</h2><p class="sub">Copia este texto y guárdalo, por ejemplo enviándotelo por correo. Para restaurar, pégalo aquí y toca Restaurar.</p><textarea id="bk" class="notes" style="min-height:40vh">${esc(JSON.stringify(S))}</textarea><div class="two"><button class="wide" onclick="cpB()">Copiar respaldo</button><button class="wide" onclick="rsB()">Restaurar</button></div>`}
+function cpB(){const v=$('#bk').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>alert('Respaldo copiado'),()=>{$('#bk').select();alert('Selecciona y copia el texto manualmente')})}
+function rsB(){try{const o=JSON.parse($('#bk').value);if(!o.days||!Array.isArray(o.master))throw 0;if(!confirm('Esto reemplaza tus datos actuales. ¿Continuar?'))return;S=o;save();alert('Respaldo restaurado');goToday()}catch(e){alert('El texto no es un respaldo válido')}}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='nt')addT();if(e.target.id==='mt')addM()}});
+render();
+</script></body></html>
