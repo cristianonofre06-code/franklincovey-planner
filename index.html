@@ -51,6 +51,17 @@ h2{font:italic 22px Georgia,serif;margin:14px 0 0}
 .ev{font-size:14px;color:var(--teal);font-weight:600;padding-top:8px}
 .hc input{width:100%;border:0;background:none;padding:12px 4px;outline:0}
 .by{text-align:center;color:var(--mut);font-size:13px;margin:28px 0 8px}.gd{font-size:15px;line-height:1.6}.gd p{margin:6px 0}.gd b{color:var(--teal)}
+.paper{display:block;width:100%;min-height:60vh;padding:0 12px;border:0;border-left:2px solid var(--gold);border-radius:0 8px 8px 0;background:var(--card) repeating-linear-gradient(transparent,transparent 31px,var(--line) 31px,var(--line) 32px);background-attachment:local;line-height:32px;resize:none;outline:0}
+a.wide{text-align:center;text-decoration:none}
+@media(min-width:900px){
+ main.sp{overflow:hidden;padding:12px 16px}
+ .spread{display:grid;grid-template-columns:1fr 1fr 2fr;gap:16px;height:100%}
+ .spread>section{display:flex;flex-direction:column;overflow:auto;min-height:0;padding:0 4px}
+ .spread>section>*{flex:none}
+ .spread .paper{flex:1;min-height:200px}
+ .ph{font:italic 20px Georgia,serif;margin:4px 0 8px;color:var(--teal);border-bottom:2px solid var(--gold);padding-bottom:4px}
+ main:not(.sp)>*{max-width:720px;margin-left:auto;margin-right:auto}
+}
 .notes{width:100%;min-height:62vh;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);resize:vertical;line-height:1.7}
 #bar{display:flex;border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
 #bar button{flex:1;padding:14px 2px;font-size:13px;color:var(--mut)}
@@ -73,26 +84,38 @@ h2{font:italic 22px Georgia,serif;margin:14px 0 0}
 <nav id="bar"><button data-v="g" onclick="setV('g')">Guía</button><button data-v="day" onclick="setV('day')">Día</button><button data-v="m" onclick="setV('m')">Maestra</button><button data-v="c" onclick="setV('c')">Brújula</button><button data-v="b" onclick="setV('b')">Respaldo</button></nav>
 <div id="sheet" hidden onclick="if(event.target===this)closeM()"></div>
 <script>
-const $=s=>document.querySelector(s),K='fc-planner-v1',VERSION='0.5',CK='fc-cloud';
+const $=s=>document.querySelector(s),K='fc-planner-v1',VERSION='0.6',CK='fc-cloud';
 let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
-function norm(){S=S||{};S.days=S.days||{};S.master=S.master||[];S.values=S.values||[];S.roles=S.roles||[];S.mission=S.mission||''}
+function norm(){S=S||{};S.days=S.days||{};S.master=S.master||[];S.values=S.values||[];S.roles=S.roles||[];S.mission=S.mission||'';S.del=S.del||{};S.mu=S.mu||0}
 norm();
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const H={},HN={};
+function persist(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function items(){const o=[];for(const k in S.days)S.days[k].tasks.forEach(x=>o.push(x));['master','values','roles'].forEach(n=>S[n].forEach(x=>o.push(x)));return o}
+function initH(){for(const k in H)delete H[k];for(const k in HN)delete HN[k];items().forEach(x=>H[x.id]=JSON.stringify({...x,u:0}));for(const k in S.days){HN['n'+k]=S.days[k].notes;HN['a'+k]=JSON.stringify(S.days[k].agenda)}HN.m=S.mission}
+function save(){
+ const now=Date.now(),seen=new Set();
+ items().forEach(x=>{seen.add(x.id);const j=JSON.stringify({...x,u:0});if(H[x.id]!==j){x.u=now;H[x.id]=j}});
+ for(const id in H)if(!seen.has(id)){S.del[id]=now;delete H[id]}
+ for(const k in S.days){const d=S.days[k];if(HN['n'+k]!==d.notes){d.nu=now;HN['n'+k]=d.notes}const a=JSON.stringify(d.agenda);if(HN['a'+k]!==a){d.au=now;HN['a'+k]=a}}
+ if(HN.m!==S.mission){S.mu=now;HN.m=S.mission}
+ persist();notif()}
 const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 let cur=new Date(),view='day',tab='t';
-const dk=()=>key(cur),D=k=>S.days[k]||(S.days[k]={tasks:[],agenda:{},notes:''});
+const dk=()=>key(cur),D=k=>S.days[k]||(HN['n'+k]='',HN['a'+k]='{}',S.days[k]={tasks:[],agenda:{},notes:''});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const PS='<option selected>A<option>B<option>C';
 const rn=id=>(S.roles.find(r=>r.id===id)||{}).t||'';
 const roleOpts=s=>'<option value="">Sin rol</option>'+S.roles.map(r=>`<option value="${r.id}" ${r.id===s?'selected':''}>${esc(r.t)}</option>`).join('');
+const MQ=matchMedia('(min-width:900px)');MQ.addEventListener('change',()=>render());
+function dayH(){return MQ.matches?`<div class="spread"><section><h3 class="ph">Tareas</h3>${tasksH()}</section><section><h3 class="ph">Agenda</h3>${agendaH()}</section><section><h3 class="ph">Notas</h3>${notesH()}</section></div>`:(tab==='t'?tasksH():tab==='a'?agendaH():notesH())}
 function render(){
  $('#date').textContent=cur.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  $('#dp').value=dk();
  document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
  document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
- $('#top').hidden=$('#tabs').hidden=view!=='day';
- $('#main').innerHTML=view==='day'?(tab==='t'?tasksH():tab==='a'?agendaH():notesH()):view==='g'?guiaH():view==='m'?masterH():view==='c'?brujH():backupH();
+ const w=MQ.matches&&view==='day';$('#top').hidden=view!=='day';$('#tabs').hidden=view!=='day'||w;$('#main').className=w?'sp':'';
+ $('#main').innerHTML=view==='day'?dayH():view==='g'?guiaH():view==='m'?masterH():view==='c'?brujH():backupH();
 }
 function go(n){cur.setDate(cur.getDate()+n);render()}
 function goToday(){cur=new Date();render()}
@@ -106,7 +129,7 @@ function closeM(){$('#sheet').hidden=true}
 function tasksH(){
  const L=ordered(D(dk()));
  return (S.mission||S.values.length?`<div class="mis" onclick="setV('c')">${esc(S.mission.slice(0,160))}<br>${S.values.map(v=>`<span>${esc(v.t)}</span>`).join('')}</div>`:'')+
- `<div class="add"><select id="np">${PS}</select><input id="nt" placeholder="Nueva tarea" enterkeyhint="done"><button onclick="addT()">+</button></div><div class="add2"><select id="nr">${roleOpts('')}</select><label class="tm">Programar<input type="time" id="nh"></label></div>`+
+ `<div class="add"><select id="np">${PS}</select><input id="nt" placeholder="Nueva tarea" enterkeyhint="done"><button onclick="addT()">+</button></div><div class="add2"><select id="nr">${roleOpts(S.defRole||'')}</select><label class="tm">Programar<input type="time" id="nh"></label></div>`+
  (L.length?L.map(t=>{const m=[rn(t.r),t.h?'🕘 '+t.h:''].filter(Boolean).join('   ');return `<div class="row ${['✓','✕','➞','G'].includes(t.s)?'done':''}" data-id="${t.id}" data-p="${t.p}"><button class="sym" onclick="cyc('${t.id}')">${t.s||''}</button><span class="pr">${t.n}</span><span class="tx" onclick="editT('${t.id}')">${esc(t.t)}${t.g?' <i>a '+esc(t.g)+'</i>':''}${m?'<br><i>'+esc(m)+'</i>':''}</span><button class="hd">⠿</button><button class="mo" onclick="menu('${t.id}')">⋯</button></div>`}).join(''):'<p class="empty">Sin tareas para este día. Escribe la primera y asígnale A, B o C según su importancia.</p>')+
  (L.some(t=>!t.s||t.s==='•')?'<button class="wide" onclick="fwdAll()">Pasar pendientes a mañana</button>':'')+
  '<div class="leg"><span>✓ Completada</span><span>➞ Pasada</span><span>✕ Eliminada</span><span>G Delegada</span><span>• En proceso</span></div>';
@@ -130,25 +153,25 @@ function setS(id,c){const t=T(id);
 function setH(id,q){T(id).h=q?'':$('#ht').value;save();closeM();render()}
 function setR(id,v){T(id).r=v;save();render()}
 function setP(id,p){T(id).p=p;save();closeM();render()}
-function mv(id,s){const d=D(dk()),t=T(id),g=d.tasks.filter(x=>x.p===t.p),o=g[g.indexOf(t)+s];if(!o)return;const a=d.tasks.indexOf(t),b=d.tasks.indexOf(o);d.tasks[a]=o;d.tasks[b]=t;save();closeM();render()}
+function mv(id,s){const d=D(dk()),t=T(id),g=d.tasks.filter(x=>x.p===t.p),o=g[g.indexOf(t)+s];if(!o)return;const a=d.tasks.indexOf(t),b=d.tasks.indexOf(o);d.tasks[a]=o;d.tasks[b]=t;d.tasks.forEach((x,i)=>x.o=i);save();closeM();render()}
 function delT(id){const d=D(dk());d.tasks=d.tasks.filter(t=>t.id!==id);save();closeM();render()}
 function fwdAll(){D(dk()).tasks.filter(t=>!t.s||t.s==='•').forEach(fwd);save();render()}
 let dg=null;
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('.hd');if(!h)return;dg=h.closest('.row');dg.classList.add('drag');e.preventDefault()});
 window.addEventListener('pointermove',e=>{if(!dg)return;const r=(document.elementFromPoint(e.clientX,e.clientY)||document.body).closest('.row[data-id]');if(r&&r!==dg&&r.dataset.p===dg.dataset.p){const b=r.getBoundingClientRect();r.parentNode.insertBefore(dg,e.clientY<b.top+b.height/2?r:r.nextSibling)}});
-function endD(){if(!dg)return;const ids=[...document.querySelectorAll('.row[data-id]')].map(r=>r.dataset.id),d=D(dk());d.tasks=ids.map(i=>d.tasks.find(t=>t.id===i)).filter(Boolean);dg=null;save();render()}
+function endD(){if(!dg)return;const ids=[...document.querySelectorAll('.row[data-id]')].map(r=>r.dataset.id),d=D(dk());d.tasks=ids.map(i=>d.tasks.find(t=>t.id===i)).filter(Boolean);d.tasks.forEach((t,i)=>t.o=i);dg=null;save();render()}
 window.addEventListener('pointerup',endD);window.addEventListener('pointercancel',endD);
 function agendaH(){const d=D(dk()),L=ordered(d);let h='';for(let i=6;i<=22;i++){const ev=L.filter(t=>t.h&&Math.min(22,Math.max(6,+t.h.slice(0,2)))===i).map(t=>`<div class="ev">${t.h}  ${t.n} ${esc(t.t)}</div>`).join('');h+=`<div class="hr"><span>${i>12?i-12:i} ${i<12?'am':'pm'}</span><div class="hc">${ev}<input value="${esc(d.agenda[i]||'')}" oninput="D(dk()).agenda[${i}]=this.value;save()"></div></div>`}return h}
-function notesH(){return `<textarea class="notes" placeholder="Compromisos, ideas, conversaciones, agendas…" oninput="D(dk()).notes=this.value;save()">${esc(D(dk()).notes)}</textarea>`}
-function masterH(){return `<h2>Lista maestra</h2><p class="sub">Pendientes del mes que aún no tienen día asignado.</p><div class="add"><select id="mp">${PS}</select><input id="mt" placeholder="Nuevo pendiente" enterkeyhint="done"><button onclick="addM()">+</button></div><div class="add2"><select id="mr">${roleOpts('')}</select></div>`+
+function notesH(){return `<textarea class="paper" placeholder="Compromisos, ideas, conversaciones, agendas…" oninput="D(dk()).notes=this.value;save()">${esc(D(dk()).notes)}</textarea>`}
+function masterH(){return `<h2>Lista maestra</h2><p class="sub">Pendientes del mes que aún no tienen día asignado.</p><div class="add"><select id="mp">${PS}</select><input id="mt" placeholder="Nuevo pendiente" enterkeyhint="done"><button onclick="addM()">+</button></div><div class="add2"><select id="mr">${roleOpts(S.defRole||'')}</select></div>`+
  (S.master.length?S.master.map(t=>`<div class="row"><span class="pr">${t.p}</span><span class="tx">${esc(t.t)}${t.r&&rn(t.r)?'<br><i>'+esc(rn(t.r))+'</i>':''}</span><button class="mo" onclick="toDay('${t.id}')">A hoy</button><button class="mo" onclick="delM('${t.id}')">×</button></div>`).join(''):'<p class="empty">La lista está vacía.</p>')}
 function addM(){const v=$('#mt').value.trim();if(!v)return;S.master.push({id:uid(),t:v,p:$('#mp').value,r:$('#mr').value});save();render()}
 function delM(id){S.master=S.master.filter(t=>t.id!==id);save();render()}
 function toDay(id){const t=S.master.find(x=>x.id===id);D(key(new Date())).tasks.push({id:uid(),t:t.t,p:t.p,r:t.r,s:''});delM(id)}
 function listH(k,t,ph){return `<h2>${t}</h2><div class="add"><input id="in_${k}" placeholder="${ph}" enterkeyhint="done"><button onclick="addL('${k}')">+</button></div>`+(S[k].length?S[k].map(x=>`<div class="row"><span class="tx" onclick="editL('${k}','${x.id}')">${esc(x.t)}${x.c?'<br><i>'+esc(x.c)+'</i>':''}</span><button class="mo" onclick="delL('${k}','${x.id}')">×</button></div>`).join(''):'<p class="empty">Aún no hay '+t.toLowerCase()+'.</p>')}
-function brujH(){return `<h2>Mi misión</h2><p class="sub">Tu brújula: lo que quieres ser y lograr. Se muestra en tus tareas como recordatorio.</p><textarea class="notes" style="min-height:22vh" placeholder="Mi misión personal…" oninput="S.mission=this.value;save()">${esc(S.mission)}</textarea>`+listH('values','Valores','Nuevo valor, ej. Profesionalismo')+listH('roles','Roles','Nuevo rol, ej. Profesional / Seguridad')}
+function brujH(){return `<h2>Mi misión</h2><p class="sub">Tu brújula: lo que quieres ser y lograr. Se muestra en tus tareas como recordatorio.</p><textarea class="notes" style="min-height:22vh" placeholder="Mi misión personal…" oninput="S.mission=this.value;save()">${esc(S.mission)}</textarea>`+listH('values','Valores','Nuevo valor, ej. Profesionalismo')+listH('roles','Roles','Nuevo rol, ej. Profesional / Seguridad')+`<div class="pp">Rol por defecto <select onchange="S.defRole=this.value;persist()">${roleOpts(S.defRole||'')}</select></div><p class="sub">Se aplica a cada tarea nueva; puedes cambiarlo en la tarea cuando quieras.</p>`}
 function addL(k){const v=$('#in_'+k).value.trim();if(!v)return;S[k].push({id:uid(),t:v,c:''});save();render()}
-function delL(k,id){if(!confirm('¿Borrar?'))return;S[k]=S[k].filter(x=>x.id!==id);save();render()}
+function delL(k,id){if(!confirm('¿Borrar?'))return;S[k]=S[k].filter(x=>x.id!==id);if(S.defRole===id)S.defRole='';save();render()}
 function editL(k,id){const x=S[k].find(y=>y.id===id);ask('Nombre',x.t,v=>{if(v.trim())x.t=v.trim();ask('Declaración que lo aclara (opcional)',x.c||'',c=>{x.c=c.trim();save();render()})})}
 function guiaH(){return `<div class="gd"><h2>Cómo usar este planner</h2>
 <p>Está basado en el método FranklinCovey: en vez de llenar el día de pendientes, decides qué es lo más importante y lo haces primero.</p>
@@ -163,11 +186,29 @@ function guiaH(){return `<div class="gd"><h2>Cómo usar este planner</h2>
 <p><b>Guía:</b> esta explicación.<br><b>Día:</b> Tareas, Agenda por horas y Notas. Toca la fecha para abrir el calendario.<br><b>Maestra:</b> pendientes sin fecha; con "A hoy" pasan a tu día.<br><b>Brújula:</b> tu misión, valores y roles.<br><b>Respaldo:</b> copia y restaura tus datos.</p>
 <h2>Rutina sugerida</h2>
 <p>Cada mañana, 5 minutos: lee tu misión, escribe las tareas del día, asigna A, B o C y un rol, y programa las que tienen hora. Al cierre, pasa a mañana lo que quedó pendiente.</p></div>`}
-function backupH(){return `<h2>Respaldo</h2><p class="sub">Copia este texto y guárdalo, por ejemplo enviándotelo por correo. Para restaurar, pégalo aquí y toca Restaurar.</p><textarea id="bk" class="notes" style="min-height:40vh">${esc(JSON.stringify(S))}</textarea><div class="two"><button class="wide" onclick="cpB()">Copiar respaldo</button><button class="wide" onclick="rsB()">Restaurar</button></div><h2>Nube (Firebase)</h2><p class="sub">Guarda una copia en tu cuenta de Firebase y recupérala cuando la necesites. Estos datos se quedan solo en este teléfono.</p><input class="ai" placeholder="Clave de API web" value="${esc(C.k||'')}" oninput="cin('k',this.value)"><input class="ai" placeholder="ID del proyecto" value="${esc(C.p||'')}" oninput="cin('p',this.value)"><input class="ai" type="email" placeholder="Correo" value="${esc(C.e||'')}" oninput="cin('e',this.value)"><input class="ai" type="password" placeholder="Contraseña" value="${esc(C.w||'')}" oninput="cin('w',this.value)"><div class="two"><button class="wide" onclick="cloud('up')">Subir a la nube</button><button class="wide" onclick="cloud('down')">Descargar</button></div><p id="cs" class="sub"></p><p class="by"><b>Planner</b><br>Versión ${VERSION}<br>by: Cristian Onofre</p>`}
+function backupH(){const lk=C.u||'https://cristianonofre06-code.github.io/planner/';
+return `<h2>Respaldo</h2><p class="sub">Copia este texto y guárdalo. Para restaurar, pégalo aquí y toca Restaurar.</p><textarea id="bk" class="notes" style="min-height:30vh">${esc(JSON.stringify(S))}</textarea><div class="two"><button class="wide" onclick="cpB()">Copiar respaldo</button><button class="wide" onclick="rsB()">Restaurar</button></div>
+<h2>Nube y sincronización</h2><p class="sub">Une los datos de este equipo con tu cuenta de Firebase y conserva lo más reciente de cada lado. Usa el mismo botón en el teléfono y en la computadora.</p><input class="ai" placeholder="Clave de API web" value="${esc(C.k||'')}" oninput="cin('k',this.value)"><input class="ai" placeholder="ID del proyecto" value="${esc(C.p||'')}" oninput="cin('p',this.value)"><input class="ai" type="email" placeholder="Correo" value="${esc(C.e||'')}" oninput="cin('e',this.value)"><input class="ai" type="password" placeholder="Contraseña" value="${esc(C.w||'')}" oninput="cin('w',this.value)"><label class="tm"><input type="checkbox" ${C.rem===false?'':'checked'} onchange="cin('rem',this.checked)">Recordar contraseña en este equipo</label><button class="wide" onclick="cloud()">Sincronizar</button><p id="cs" class="sub">${C.ls?'Última sincronización: '+esc(C.ls):''}</p>
+<h2>Página web</h2><input class="ai" value="${esc(lk)}" oninput="cin('u',this.value)"><div class="two"><a class="wide" href="${esc(lk)}" target="_blank">Abrir</a><button class="wide" onclick="cpL()">Copiar enlace</button></div>
+<h2>Notificaciones</h2><p class="sub">Avisos 15 minutos antes y a la hora de las tareas con hora programada. Solo funcionan en la app del teléfono.</p><button class="wide" onclick="notifBtn()">Activar notificaciones</button><p id="ns" class="sub"></p>
+<p class="by"><b>Planner</b><br>Versión ${VERSION}<br>by: Cristian Onofre</p>`}
 let C={};try{C=JSON.parse(localStorage.getItem(CK))||{}}catch(e){}
-function cin(k,v){C[k]=v.trim();try{localStorage.setItem(CK,JSON.stringify(C))}catch(e){}}
-function em(m){m=String(m);return /INVALID|EMAIL|PASSWORD/.test(m)?'Correo o contraseña incorrectos':/API key/i.test(m)?'La clave de API no es válida':/PERMISSION/.test(m)?'Sin permiso: revisa el UID en las reglas de Firestore':/NOT_FOUND|not found/i.test(m)?'Aún no hay respaldo en la nube. Primero toca Subir a la nube':/fetch/i.test(m)?'No hay conexión a internet':m}
-async function cloud(op){
+function cin(k,v){C[k]=typeof v==='string'?v.trim():v;try{const o={...C};if(C.rem===false)delete o.w;localStorage.setItem(CK,JSON.stringify(o))}catch(e){}}
+function em(m){m=String(m);return /PRECONDITION|ABORTED/.test(m)?'Algo cambió mientras sincronizabas. Toca Sincronizar otra vez':/INVALID|EMAIL|PASSWORD/.test(m)?'Correo o contraseña incorrectos':/API key/i.test(m)?'La clave de API no es válida':/PERMISSION/.test(m)?'Sin permiso: revisa el UID en las reglas de Firestore':/fetch/i.test(m)?'No hay conexión a internet':m}
+function merge(L,R){
+ const M={days:{},del:{},mission:'',mu:0,defRole:L.defRole||''};
+ [R.del||{},L.del||{}].forEach(o=>{for(const k in o)M.del[k]=Math.max(M.del[k]||0,o[k])});
+ const mi=(a,b)=>{const m=new Map();[...(a||[]),...(b||[])].forEach(x=>{if(M.del[x.id])return;const y=m.get(x.id);if(!y||(x.u||0)>(y.u||0))m.set(x.id,x)});return[...m.values()]};
+ const E={tasks:[],agenda:{},notes:''},RD=R.days||{};
+ for(const k of new Set([...Object.keys(L.days||{}),...Object.keys(RD)])){
+  const a=(L.days||{})[k]||E,b=RD[k]||E;
+  const t=mi(a.tasks,b.tasks).map((x,i)=>({x,i})).sort((p,q)=>(p.x.o??1e15+p.i)-(q.x.o??1e15+q.i)).map(p=>p.x);
+  const nr=(b.nu||0)>(a.nu||0),ar=(b.au||0)>(a.au||0);
+  M.days[k]={tasks:t,notes:nr?b.notes:a.notes,nu:Math.max(a.nu||0,b.nu||0),agenda:ar?b.agenda:a.agenda,au:Math.max(a.au||0,b.au||0)}}
+ ['master','values','roles'].forEach(n=>M[n]=mi(L[n],R[n]));
+ const rm=(R.mu||0)>(L.mu||0);M.mission=rm?R.mission:L.mission;M.mu=Math.max(L.mu||0,R.mu||0);
+ return M}
+async function cloud(){
  const st=$('#cs');
  if(!C.k||!C.p||!C.e||!C.w){st.textContent='Completa los cuatro campos.';return}
  try{
@@ -175,19 +216,39 @@ async function cloud(op){
   let r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+encodeURIComponent(C.k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:C.e,password:C.w,returnSecureToken:true})});
   let j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'Error de inicio de sesión');
   const u='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(C.p)+'/databases/(default)/documents/planner/backup',h={Authorization:'Bearer '+j.idToken,'Content-Type':'application/json'};
-  if(op==='up'){
-   r=await fetch(u+'?updateMask.fieldPaths=data&updateMask.fieldPaths=at',{method:'PATCH',headers:h,body:JSON.stringify({fields:{data:{stringValue:JSON.stringify(S)},at:{stringValue:new Date().toISOString()}}})});
-   j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'Error al subir');
-   st.textContent='Subido el '+new Date().toLocaleString('es-MX');
-  }else{
-   r=await fetch(u,{headers:h});j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'NOT_FOUND');
-   const o=JSON.parse(j.fields.data.stringValue);
-   if(!confirm('Esto reemplaza los datos de este teléfono con la copia del '+new Date(j.fields.at.stringValue).toLocaleString('es-MX')+'. ¿Continuar?')){st.textContent='';return}
-   S=o;norm();save();alert('Datos descargados');goToday()}
- }catch(e){st.textContent=em(e.message)}
+  r=await fetch(u,{headers:h});let q='?currentDocument.exists=false';
+  if(r.ok){j=await r.json();S=merge(S,JSON.parse(j.fields.data.stringValue));q='?currentDocument.updateTime='+encodeURIComponent(j.updateTime)}
+  else if(r.status!==404){j=await r.json();throw new Error((j.error&&j.error.message)||'Error al leer')}
+  norm();initH();persist();
+  r=await fetch(u+q+'&updateMask.fieldPaths=data&updateMask.fieldPaths=at',{method:'PATCH',headers:h,body:JSON.stringify({fields:{data:{stringValue:JSON.stringify(S)},at:{stringValue:new Date().toISOString()}}})});
+  j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'Error al subir');
+  cin('ls',new Date().toLocaleString('es-MX'));notif();render();$('#cs').textContent='Sincronizado: '+C.ls
+ }catch(e){const x=$('#cs');if(x)x.textContent=em(e.message)}
 }
 function cpB(){const v=$('#bk').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>alert('Respaldo copiado'),()=>{$('#bk').select();alert('Selecciona y copia el texto manualmente')})}
-function rsB(){try{const o=JSON.parse($('#bk').value);if(!o.days)throw 0;if(!confirm('Esto reemplaza tus datos actuales. ¿Continuar?'))return;S=o;norm();save();alert('Respaldo restaurado');goToday()}catch(e){alert('El texto no es un respaldo válido')}}
+function cpL(){const v=C.u||'https://cristianonofre06-code.github.io/planner/';(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>alert('Enlace copiado'),()=>alert(v))}
+function rsB(){try{const o=JSON.parse($('#bk').value);if(!o.days)throw 0;if(!confirm('Esto reemplaza tus datos actuales. ¿Continuar?'))return;S=o;norm();initH();persist();notif();alert('Respaldo restaurado');goToday()}catch(e){alert('El texto no es un respaldo válido')}}
+const LN=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.LocalNotifications;
+let nsig=null,nto;
+function notif(){clearTimeout(nto);nto=setTimeout(()=>schedN(),1500)}
+async function schedN(){
+ const ln=LN();if(!ln)return;
+ const now=Date.now(),L=[];
+ for(const k in S.days){const p=k.split('-');S.days[k].tasks.forEach(t=>{if(!t.h||(t.s&&t.s!=='•'))return;const hm=t.h.split(':'),at=new Date(+p[0],p[1]-1,+p[2],+hm[0],+hm[1]).getTime();if(at>now)L.push({at,t})})}
+ L.sort((a,b)=>a.at-b.at);const list=L.slice(0,40),sig=JSON.stringify(list.map(x=>[x.at,x.t.t]));
+ if(sig===nsig)return;
+ const ns=[];let id=1;
+ list.forEach(({at,t})=>[[at-9e5,'En 15 minutos'],[at,'Ahora']].forEach(([w,ti])=>{if(w>now)ns.push({id:id++,title:ti,body:t.p+': '+t.t+' ('+t.h+')',schedule:{at:new Date(w),allowWhileIdle:true}})}));
+ try{
+  const pend=await ln.getPending();if(pend.notifications.length)await ln.cancel({notifications:pend.notifications});
+  if(ns.length){let pr=await ln.checkPermissions();if(pr.display!=='granted')pr=await ln.requestPermissions();if(pr.display!=='granted')return;await ln.schedule({notifications:ns})}
+  nsig=sig}catch(e){}
+}
+async function notifBtn(){const ln=LN(),st=$('#ns');
+ if(!ln){st.textContent='Las notificaciones solo funcionan en la app del teléfono.';return}
+ try{const r=await ln.requestPermissions();if(r.display!=='granted'){st.textContent='Permiso denegado. Actívalo en Ajustes del teléfono, en Apps, Planner, Notificaciones.';return}
+  try{const e=await ln.checkExactNotificationSetting();if(e.exact_alarm!=='granted'){await ln.changeExactNotificationSetting();st.textContent='Activa "Alarmas y recordatorios" para Planner y regresa a la app.';return}}catch(x){}
+  nsig=null;await schedN();st.textContent='Notificaciones activas: 15 minutos antes y a la hora.'}catch(e){st.textContent='No se pudo activar.'}}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const i=e.target.id;if(i==='nt')addT();if(i==='mt')addM();if(i==='ai')askOk();if(i&&i.startsWith('in_'))addL(i.slice(3))}});
-render();
+initH();notif();render();
 </script></body></html>
